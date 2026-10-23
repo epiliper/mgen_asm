@@ -16,8 +16,8 @@ include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF2 } from './modules/local/minim
 
 include { PILON } from './modules/nf-core/pilon/main'
 
-include { KMA_INDEX } from './modules/nf-core/kma/index/main'
-include { KMA_KMA as KMA } from './modules/nf-core/kma/kma/main'
+include { KMA_INDEX } from './modules/local/kma/index/main'
+include { KMA_KMA as KMA } from './modules/local/kma/kma/main'
 include { SELECT_BEST_KMA_REF } from './modules/local/select_best_kma_ref'
 
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_1 } from './modules/local/ivar_consensus'
