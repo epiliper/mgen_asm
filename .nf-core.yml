@@ -4,49 +4,32 @@ nf_core_version: 4.0.2
 
 lint:
   files_unchanged:
-    - .prettierignore
     - docs/CONTRIBUTING.md
-    - .github/PULL_REQUEST_TEMPLATE.md
-    - LICENSE
-    - assets/sendmail_template.txt
+    - .prettierignore
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-mgen_asm_logo_light.png
-    - docs/images/nf-core-mgen_asm_logo_light.png
-    - docs/images/nf-core-mgen_asm_logo_dark.png
+    - assets/nf-core-mgen-asm_logo_light.png
+    - docs/images/nf-core-mgen-asm_logo_light.png
+    - docs/images/nf-core-mgen-asm_logo_dark.png
     - .github/ISSUE_TEMPLATE/bug_report.yml
     - .github/PULL_REQUEST_TEMPLATE.md
     - assets/email_template.txt
     - docs/README.md
+    - assets/sendmail_template.txt
     - .prettierignore
-    - .prettierignore
-  modules_config: false
+    - LICENSE
+    - .github/PULL_REQUEST_TEMPLATE.md
   nextflow_config: false
   nf_test_content: false
   multiqc_config: false
   files_exist:
-    - docs/CONTRIBUTING.md
-    - docs/output.md
-    - docs/README.md
-    - docs/usage.md
-    - conf/test.config
-    - conf/test_full.config
-    - .github/workflows/nf-test.yml
-    - .github/actions/get-shards/action.yml
-    - .github/actions/nf-test/action.yml
-    - conf/igenomes.config
-    - conf/igenomes_ignored.config
+    - assets/email_template.html
+    - assets/sendmail_template.txt
+    - assets/email_template.txt
     - CHANGELOG.md
-    - .github/workflows/nf-test.yml
-    - .github/actions/get-shards/action.yml
-    - .github/actions/nf-test/action.yml
-    - nf-test.config
-    - tests/default.nf.test
-    - LICENSE
-    - assets/multiqc_config.yml
     - CODE_OF_CONDUCT.md
-    - assets/nf-core-mgen_asm_logo_light.png
-    - docs/images/nf-core-mgen_asm_logo_light.png
-    - docs/images/nf-core-mgen_asm_logo_dark.png
+    - assets/nf-core-mgen-asm_logo_light.png
+    - docs/images/nf-core-mgen-asm_logo_light.png
+    - docs/images/nf-core-mgen-asm_logo_dark.png
     - .github/ISSUE_TEMPLATE/config.yml
     - .github/workflows/awstest.yml
     - .github/workflows/awsfulltest.yml
@@ -56,23 +39,32 @@ lint:
     - .github/actions/nf-test/action.yml
     - .github/workflows/linting_comment.yml
     - .github/workflows/linting.yml
-    - conf/base.config
-    - conf/modules.config
-    - modules.json
-    - assets/email_template.html
-    - assets/sendmail_template.txt
-    - assets/email_template.txt
+    - conf/igenomes.config
+    - conf/igenomes_ignored.config
+    - docs/CONTRIBUTING.md
+    - docs/output.md
+    - docs/README.md
+    - docs/usage.md
+    - assets/multiqc_config.yml
+    - .github/workflows/nf-test.yml
+    - .github/actions/get-shards/action.yml
+    - .github/actions/nf-test/action.yml
+    - nf-test.config
+    - tests/default.nf.test
+    - LICENSE
+    - conf/test.config
+    - conf/test_full.config
+    - .github/workflows/nf-test.yml
+    - .github/actions/get-shards/action.yml
+    - .github/actions/nf-test/action.yml
   readme:
     - nextflow_badge
     - nfcore_template_badge
-  nfcore_components: false
-  modules_json: false
-  base_config: false
 
 template:
   org: glab
-  name: mgen_asm
-  description: Assembly and variant calling of Mycoplasmoides genitalium
+  name: mgen-asm
+  description: mgen
   author: Eli Piliper, Leslie Huggins, Alexander Greninger
   version: 0.0.1
   force: true
@@ -85,7 +77,6 @@ template:
     - test_config
     - nf-test
     - igenomes
-    - modules
     - multiqc
     - fastqc
     - seqera_platform
