@@ -9,7 +9,19 @@ include { SCRUBBY_K2 } from './modules/local/scrubby-k2'
 include { LIGHTER } from './modules/local/lighter'
 include { FLASH } from './modules/local/flash'
 include { MEGAHIT } from './modules/local/megahit'
-include { MINIMAP2_IDX_ALN_ASM } from './modules/local/minimap2'
+
+include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_CONTIGS } from './modules/local/minimap2'
+include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF1 } from './modules/local/minimap2'
+include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF2 } from './modules/local/minimap2'
+
+include { PILON } from './modules/nf-core/pilon/main'
+
+include { KMA_INDEX } from './modules/nf-core/kma/index/main'
+include { KMA_KMA as KMA } from './modules/nf-core/kma/kma/main'
+include { SELECT_BEST_KMA_REF } from './modules/local/select_best_kma_ref'
+
+include { IVAR_CONSENSUS as IVAR_CONSENSUS_1 } from './modules/local/ivar_consensus'
+include { IVAR_CONSENSUS as IVAR_CONSENSUS_2 } from './modules/local/ivar_consensus'
 
 workflow {
     PIPELINE_INITIALISATION(
@@ -26,6 +38,9 @@ workflow {
 
     PIPELINE_INITIALISATION.out.samplesheet.set { main_ch }
 
+    /////////
+    // 1. QC
+    ////////
     FASTP(main_ch, false, false, true)
     FASTP.out.reads.set { main_ch }
 
@@ -55,6 +70,35 @@ workflow {
             .set { merge_ch }
     }
 
+    //////////////////////////////////////////////
+    // 2. create contigs and select best reference
+    //////////////////////////////////////////////
     MEGAHIT(merge_ch)
-    MINIMAP2_IDX_ALN_ASM(main_ch.join(MEGAHIT.out.contigs), "to_contigs")
+    MINIMAP2_TO_CONTIGS(main_ch.join(MEGAHIT.out.contigs), "to_contigs")
+
+    PILON(
+        MEGAHIT.out.contigs.join(MINIMAP2_TO_CONTIGS.out.bam).join(MINIMAP2_TO_CONTIGS.out.bai),
+        "frags",
+    )
+
+    //////////////////////////////////
+    // 3. create full reference genome
+    //////////////////////////////////
+    KMA_INDEX(params.ref_db)
+    KMA(PILON.out.improved_assembly, KMA_INDEX.out.index)
+    SELECT_BEST_KMA_REF(KMA.out.res, params.ref_db)
+
+    // round 1
+    MINIMAP2_TO_REF1(PILON.out.improved_assembly.join(SELECT_BEST_KMA_REF.out.chosen_ref), "to_ref")
+
+    IVAR_CONSENSUS_1(
+        MINIMAP2_TO_REF1.out.bam.join(MINIMAP2_TO_REF1.out.bai).join(SELECT_BEST_KMA_REF.out.chosen_ref)
+    )
+
+    // round 2
+    MINIMAP2_TO_REF2(main_ch.join(SELECT_BEST_KMA_REF.out.chosen_ref), "to_ref")
+
+    IVAR_CONSENSUS_2(
+        MINIMAP2_TO_REF2.out.bam.join(MINIMAP2_TO_REF2.out.bai).join(IVAR_CONSENSUS_1.out.consensus)
+    )
 }

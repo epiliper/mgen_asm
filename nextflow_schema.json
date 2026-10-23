@@ -41,6 +41,11 @@
 				"merge_pairs": {
 					"type": "boolean",
 					"description": "attempt to merge R1/R2"
+				},
+				"ref_db": {
+					"type": "string",
+					"format": "full-path",
+					"description": "reference db"
 				}
 			}
 		},
