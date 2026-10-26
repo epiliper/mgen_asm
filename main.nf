@@ -23,6 +23,8 @@ include { SELECT_BEST_KMA_REF } from './modules/local/select_best_kma_ref'
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_1 } from './modules/local/ivar_consensus'
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_2 } from './modules/local/ivar_consensus'
 
+include { BAKTA_BAKTA as BAKTA } from './modules/nf-core/bakta/bakta/main'
+
 workflow {
     PIPELINE_INITIALISATION(
         params.version,
@@ -101,4 +103,9 @@ workflow {
     IVAR_CONSENSUS_2(
         MINIMAP2_TO_REF2.out.bam.join(MINIMAP2_TO_REF2.out.bai).join(IVAR_CONSENSUS_1.out.consensus)
     )
+
+    ///////////////////////
+    // 3. genome annotation
+    ///////////////////////
+    BAKTA(IVAR_CONSENSUS_2.out.consensus, "Mycoplasmoides genitalium", params.bakta_db)
 }

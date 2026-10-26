@@ -1,0 +1,64 @@
+Changes in component 'nf-core/bakta/bakta'
+'modules/nf-core/bakta/bakta/environment.yml' is unchanged
+'modules/nf-core/bakta/bakta/meta.yml' is unchanged
+Changes in 'bakta/bakta/main.nf':
+--- modules/nf-core/bakta/bakta/main.nf
++++ modules/nf-core/bakta/bakta/main.nf
+@@ -10,12 +10,12 @@
+     input:
+     tuple val(meta), path(fasta)
+     path db
+-    path proteins
+-    path prodigal_tf
+-    path regions
+-    path hmms
+ 
+     output:
++    // path proteins
++    // path prodigal_tf
++    // path regions
++    // path hmms
+     tuple val(meta), path("${prefix}.embl"), emit: embl
+     tuple val(meta), path("${prefix}.faa"), emit: faa
+     tuple val(meta), path("${prefix}.ffn"), emit: ffn
+@@ -35,25 +35,27 @@
+     script:
+     def args = task.ext.args ?: ''
+     prefix = task.ext.prefix ?: "${meta.id}"
+-    def proteins_opt = proteins ? "--proteins ${proteins[0]}" : ""
+-    def prodigal_tf_opt = prodigal_tf ? "--prodigal-tf ${prodigal_tf[0]}" : ""
+-    def regions_opt = regions ? "--regions ${regions}" : ""
+-    def hmms_opt = hmms ? "--hmms ${hmms}" : ""
++    // def proteins_opt = proteins ? "--proteins ${proteins[0]}" : ""
++    // def prodigal_tf_opt = prodigal_tf ? "--prodigal-tf ${prodigal_tf[0]}" : ""
++    // def regions_opt = regions ? "--regions ${regions}" : ""
++    // def hmms_opt = hmms ? "--hmms ${hmms}" : ""
++
++    // ${proteins_opt} \\
++    // ${prodigal_tf_opt} \\
++    // ${regions_opt} \\
++    // ${hmms_opt} \\
+ 
+     """
+     ## Fake home due to fontconfig 'no writeable cache directory' issue
+     mkdir nxf_home
+     export HOME=\$PWD/nxf_home
+ 
++
+     bakta \\
+         ${fasta} \\
+         ${args} \\
+         --threads ${task.cpus} \\
+         --prefix ${prefix} \\
+-        ${proteins_opt} \\
+-        ${prodigal_tf_opt} \\
+-        ${regions_opt} \\
+-        ${hmms_opt} \\
+         --db ${db}
+     """
+ 
+
+'modules/nf-core/bakta/bakta/tests/main.nf.test.snap' is unchanged
+'modules/nf-core/bakta/bakta/tests/nextflow.config' is unchanged
+'modules/nf-core/bakta/bakta/tests/main.nf.test' is unchanged
+************************************************************

@@ -46,6 +46,11 @@
 					"type": "string",
 					"format": "full-path",
 					"description": "reference db"
+				},
+				"bakta_db": {
+					"type": "string",
+					"format": "full-path",
+					"description": "BAKTA reference db with AMRFinder db inside"
 				}
 			}
 		},
