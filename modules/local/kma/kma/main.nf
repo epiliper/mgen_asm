@@ -5,40 +5,31 @@ process KMA_KMA {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
-    container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/4f/4fc6c961562aef21c24b4f2330d9cd7e9bbda162b0d584a5cd5428e0b725e0d6/data'
-        : 'community.wave.seqera.io/library/kma:1.5.0--eb093e0381fb59ea'}"
+    // container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
+    //     ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/4f/4fc6c961562aef21c24b4f2330d9cd7e9bbda162b0d584a5cd5428e0b725e0d6/data'
+    //     : 'community.wave.seqera.io/library/kma:1.5.0--eb093e0381fb59ea'}"
+
+    container "quay.io/epil02/kma-samtools:1.6.3-fork"
 
     input:
-    tuple val(meta), path(reads)
-    path index
+    tuple val(meta), path(paired_end), path(single_end)
+    tuple val(meta2), path(index)
 
     output:
     tuple val(meta), path("*.res"), optional: true, emit: res
     // Results overview
-    tuple val(meta), path("*.fsa"), optional: true, emit: fsa
-    // Consensus sequences (disabled via '-nc')
-    tuple val(meta), path("*.aln"), optional: true, emit: aln
-    // Consensus alignments (disabled via '-na')
-    tuple val(meta), path("*.frag.gz"), optional: true, emit: frag
-    // Read mapping information (disabled via '-nf')
-    tuple val(meta), path("*.mat.gz"), optional: true, emit: matrix
-    // Base counts (only if -matrix is enabled)
-    tuple val(meta), path("*.vcf.gz"), optional: true, emit: vcf
-    tuple val(meta), path("*.sam"), optional: true, emit: sam
-    tuple val(meta), path("*.spa"), optional: true, emit: spa
+    tuple val(meta), path("*.bam"), path("*.bai"), optional: true, emit: sam
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
 
     // Handle different read formats
-    def read_command = "-i ${reads}"
-    def sam_output = args.contains("-sam") ? "> ${prefix}.sam" : ''
+    def paired_input = paired_end ? "-ipe ${paired_end}" : ""
+    def single_input = single_end ? "-i ${single_end}" : ""
+
+    // def sam_output = args.contains("-sam") ? "> ${prefix}.sam" : ''
     """
     # Determine index base name by looking for required index files
     INDEX_BASE=""
@@ -63,11 +54,14 @@ process KMA_KMA {
     # FIXME: https://github.com/nf-core/modules/pull/7251
     # Run kma and handle exit code 95 as success
     kma \\
-        ${read_command} \\
-        -o ${prefix} \\
+        ${paired_input} ${single_input} \\
+        -o ${prefix} -sam \\
+        -nc -nf -na -oa \\
         -t_db \$INDEX_BASE \\
-        ${args} \\
-        ${sam_output} || [ \$? -eq 95 ]
+        ${args} | samtools view -hb -@ ${task.cpus} -F 2308 > ${prefix}_unsorted.bam
+
+    samtools sort -@ ${task.cpus} -o ${prefix}.bam ${prefix}_unsorted.bam && rm ${prefix}_unsorted.bam
+    samtools index -@ ${task.cpus} ${prefix}.bam
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -1,5 +1,5 @@
 process KMA_INDEX {
-    tag "${meta.id}"
+    tag "${fasta}"
     label 'process_low'
 
     conda "${moduleDir}/environment.yml"
@@ -11,21 +11,19 @@ process KMA_INDEX {
     tuple val(meta), path(fasta)
 
     output:
-    tuple val(meta), path("kmaindex"), emit: index
+    tuple val(meta), path("${meta.id}_kmaindex"), emit: index
     path "versions.yml", emit: versions
-
-    when:
-    task.ext.when == null || task.ext.when
 
     script:
     def prefix = task.ext.prefix ?: "${fasta.baseName}"
     def args = task.ext.args ?: ''
     """
-    mkdir kmaindex
+    mkdir ${meta.id}_kmaindex
+
     kma \\
         index \\
         -i ${fasta} \\
-        -o kmaindex/${prefix} \\
+        -o ${meta.id}_kmaindex/${prefix} \\
         ${args}
 
     cat <<-END_VERSIONS > versions.yml
@@ -37,12 +35,11 @@ process KMA_INDEX {
     stub:
     def prefix = task.ext.prefix ?: "${fasta.baseName}"
     """
-    mkdir kmaindex
+    mkdir ${meta.id}_kmaindex
 
-    touch kmaindex/${prefix}.comp.b
-    touch kmaindex/${prefix}.length.b
-    touch kmaindex/${prefix}.name
-    touch kmaindex/${prefix}.seq.b
+    touch ${meta.id}_kmaindex/${prefix}.comp.b
+    touch ${meta.id}_kmaindex/${prefix}.length.b
+    touch ${meta.id}_kmaindex/${prefix}.name touch ${meta.id}_kmaindex/${prefix}.seq.b
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

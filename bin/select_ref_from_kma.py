@@ -33,21 +33,21 @@ def select_best_kma_reference(kma_file: str) -> str:
         print(f"best reference for file {kma_file}: {best_ref}")
         return best_ref[TEMPLATE] # return reference name
 
+
 def find_ref_in_fasta(fasta: str, ref_name: str) -> str:
     found = False
     ret = ""
 
     with open(fasta, "r") as inf:
         for l in inf:
-            if found:
-                ret += l # add sequence
-                return ret
+            if found and l.startswith(">"): assert(len(ret) > 0); return ret
+            if found: ret += l; continue
 
-            if l.startswith(">"):
-                if ref_name in l:
-                    found = True
-                    ret += l # add header
-                    continue
+            if l.startswith(">") and ref_name in l:
+                found = True
+                ret += l
+
+    if found: return ret
 
     raise ValueError(f"ref {ref_name} is not in the fasta file {fasta}!")
 

@@ -9,6 +9,7 @@ process BAKTA_BAKTA {
 
     input:
     tuple val(meta), path(fasta)
+    val genus
     val species
     path db
 
@@ -57,7 +58,7 @@ process BAKTA_BAKTA {
         ${args} \\
         --threads ${task.cpus} \\
         --prefix ${prefix} \\
-        --compliant \\
+        --genus ${genus} \\
         --species ${species} \\
         --db ${db}
     """

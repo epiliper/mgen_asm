@@ -10,12 +10,12 @@ process MEGAHIT {
     tuple val(meta), path(paired_end), path(single_end)
 
     output:
-    tuple val(meta), path("*.contigs.fa"), emit: contigs
-    tuple val(meta), path("intermediate_contigs/k*.contigs.fa"), emit: k_contigs
-    tuple val(meta), path("intermediate_contigs/k*.addi.fa"), emit: addi_contigs
-    tuple val(meta), path("intermediate_contigs/k*.local.fa"), emit: local_contigs
-    tuple val(meta), path("intermediate_contigs/k*.final.contigs.fa"), emit: kfinal_contigs
-    tuple val(meta), path('*.log'), emit: log
+    tuple val(meta), path("megahit/*.contigs.fa"), emit: contigs
+    tuple val(meta), path("megahit/intermediate_contigs/k*.contigs.fa"), emit: k_contigs
+    tuple val(meta), path("megahit/intermediate_contigs/k*.addi.fa"), emit: addi_contigs
+    tuple val(meta), path("megahit/intermediate_contigs/k*.local.fa"), emit: local_contigs
+    tuple val(meta), path("megahit/intermediate_contigs/k*.final.contigs.fa"), emit: kfinal_contigs
+    tuple val(meta), path('megahit/*.log'), emit: log
     tuple val("${task.process}"), val('megahit'), eval("megahit -v | sed 's/MEGAHIT v//'"), topic: versions, emit: versions_megahit
 
     script:
@@ -27,10 +27,16 @@ process MEGAHIT {
     }
 
     // TODO: consider default kmer lengths, or calced based on read length
+
     """
     megahit \\
         -t ${task.cpus} \\
         ${input_se} ${input_pe} \\
-        --out-prefix ${meta.id}
+        --out-prefix ${meta.id} \\
+        --out-dir megahit \\
+        --min-contig-len 1 \\
+        --min-count 5
+
+    ls
     """
 }

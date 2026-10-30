@@ -6,7 +6,7 @@ process MINIMAP2_IDX_ALN_ASM {
         : 'community.wave.seqera.io/library/minimap2_samtools:b09096fc890429ce'}"
 
     input:
-    tuple val(meta), path(reads), path(ref)
+    tuple val(meta), path(paired_end), path(single_end), path(ref)
     val suffix
 
     output:
@@ -21,9 +21,9 @@ process MINIMAP2_IDX_ALN_ASM {
     """
     minimap2 \\
         ${args} \\
-        -ax asm10 -t ${task.cpus} \\
+        -ax sr -t ${task.cpus} \\
         ${ref} \\
-        ${reads} | \\
+        ${paired_end} ${single_end} | \\
         samtools view -h -F 2308 | \\
         samtools sort -@ ${task.cpus} -o ${prefix}_${suffix}.bam -
 

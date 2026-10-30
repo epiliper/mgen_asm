@@ -1,6 +1,6 @@
 process SCRUBBY_K2 {
     tag "${meta.id}"
-    container "quay.io/epil02/scrubby-k2:0.0.1"
+    container "quay.io/epil02/scrubby-k2:0.0.2"
     label "process_medium"
 
     input:
@@ -17,7 +17,7 @@ process SCRUBBY_K2 {
     def HOST_HUMAN_TAXID = 9606
 
     """
-    scrubby --input ${reads} \\
+    scrubby classifier --input ${reads} \\
         --output ${output} \\
         --classifier kraken2 \\
         --reads ${k2_reads} \\

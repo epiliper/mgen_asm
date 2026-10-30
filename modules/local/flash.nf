@@ -1,6 +1,6 @@
 process FLASH {
     tag "${meta.id}"
-    container ""
+    container "quay.io/epil02/flash:0.0.1"
     label "process_medium"
 
     input:
@@ -17,7 +17,7 @@ process FLASH {
     def MAX_OVERLAP = 80
 
     def flash_cmd = """
-    "flash ${reads} \\
+    flash ${reads} \\
         -m ${MIN_OVERLAP} -M ${MAX_OVERLAP}  \\
         -x 0.15 -z
     """
@@ -26,13 +26,13 @@ process FLASH {
     [ -f out.extendedFrags.fastq.gz ] &&\\
         mv out.extendedFrags.fastq.gz ${meta.id}_flash_merged.fastq.gz
 
-    mv out.notCombined_1.fastq ${meta.id}_flash_R1.fastq.gz
-    mv out.notCombined_2.fastq ${meta.id}_flash_R2.fastq.gz
+    mv out.notCombined_1.fastq.gz ${meta.id}_flash_R1.fastq.gz
+    mv out.notCombined_2.fastq.gz ${meta.id}_flash_R2.fastq.gz
     """
 
     def cmd = meta.single_end
         ? "cp ${reads} ${meta.id}_flash.fastq.gz"
-        : "${flash_cmd}; ${flash_mv_outputs}"
+        : "${flash_cmd}\n${flash_mv_outputs}"
 
     """
     ${cmd}

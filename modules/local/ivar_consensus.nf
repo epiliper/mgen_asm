@@ -5,26 +5,25 @@ process IVAR_CONSENSUS {
 
     input:
     tuple val(meta), path(bam), path(bai), path(ref)
+    val suffix
 
     output:
     tuple val(meta), path("*.fa"), optional: true, emit: consensus
     tuple val(meta), path("*.qual.txt"), optional: true, emit: qual
     tuple val(meta), path("*.mpileup"), optional: true, emit: mpileup
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     def args = task.ext.args ?: ''
     def args2 = task.ext.args2 ?: ''
-    def prefix = task.ext.prefix ?: ''
-    """
+    def prefix = task.ext.prefix ? task.ext.prefix + "_${suffix}" : meta.id + "_${suffix}"
 
-    if [[ \$(basename "${bam}") = "FAILED.sorted.bam" ]]; then
-        echo "Skipping ${prefix} consensus with ${ref}; failed depth/coverage previously"
-        rm *.fa
-        exit 0 # shouldn't cause fail if the outputs are optional
-    fi
+    // {
+    //     head -n 1 "${prefix}.fa"
+    //     tail -n +2 "${prefix}.fa" | tr -d '\n' | sed 's/^N*//; s/N*\$//'
+    //     printf '\n'
+    // } > "${prefix}_trimmed.fa"
+
+    """
 
     samtools \\
         mpileup \\
@@ -37,14 +36,6 @@ process IVAR_CONSENSUS {
             -p ${prefix} \\
             -i ${prefix}
 
-    # get rid of linebreaks except the header line
-    awk '/^>/ {printf "%s\\n", \$0; next} {printf "%s", \$0} END {print ""}' ${prefix}.fa > ${prefix}_temp.fa
-    # removing leading Ns
-    sed '/^>/!s/^N\\+//' ${prefix}_temp.fa > ${prefix}_temp_frontNtrimmed.fa
-    # remove trailing Ns
-    sed '/^>/!s/N\\+\$//' ${prefix}_temp_frontNtrimmed.fa > ${prefix}.fa
-    
-    rm ${prefix}_temp.fa
-    rm ${prefix}_temp_frontNtrimmed.fa
+    # mv -f "${prefix}_trimmed.fa" "${prefix}.fa"
     """
 }
