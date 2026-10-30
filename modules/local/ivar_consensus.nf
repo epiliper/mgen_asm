@@ -6,6 +6,7 @@ process IVAR_CONSENSUS {
     input:
     tuple val(meta), path(bam), path(bai), path(ref)
     val suffix
+    val trim_exterior_ns
 
     output:
     tuple val(meta), path("*.fa"), optional: true, emit: consensus
@@ -17,14 +18,19 @@ process IVAR_CONSENSUS {
     def args2 = task.ext.args2 ?: ''
     def prefix = task.ext.prefix ? task.ext.prefix + "_${suffix}" : meta.id + "_${suffix}"
 
-    // {
-    //     head -n 1 "${prefix}.fa"
-    //     tail -n +2 "${prefix}.fa" | tr -d '\n' | sed 's/^N*//; s/N*\$//'
-    //     printf '\n'
-    // } > "${prefix}_trimmed.fa"
+    def trim = trim_exterior_ns
+        ? """
+    {
+        head -n 1 "${prefix}.fa"
+        tail -n +2 "${prefix}.fa" | tr -d '\n' | sed 's/^N*//; s/N*\$//'
+        printf '\n'
+    } > "${prefix}_trimmed.fa"
+    mv -f "${prefix}_trimmed.fa" "${prefix}.fa"
+    """
+        : ""
+
 
     """
-
     samtools \\
         mpileup \\
         --reference ${ref} \\
@@ -36,6 +42,6 @@ process IVAR_CONSENSUS {
             -p ${prefix} \\
             -i ${prefix}
 
-    # mv -f "${prefix}_trimmed.fa" "${prefix}.fa"
+    ${trim}
     """
 }

@@ -60,11 +60,6 @@
 					"type": "string",
 					"format": "full-path",
 					"description": "csv of {LOCUS_NAME},{START_POSEND_POS}"
-				},
-				"mgpb_db": {
-					"type": "string",
-					"format": "full-path",
-					"description:": "ref db of mgpB sequences"
 				}
 			}
 		},
