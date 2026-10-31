@@ -34,8 +34,7 @@ process MEGAHIT {
         ${input_se} ${input_pe} \\
         --out-prefix ${meta.id} \\
         --out-dir megahit \\
-        --min-contig-len 1 \\
-        --min-count 5
+        --min-contig-len 1
 
     ls
     """

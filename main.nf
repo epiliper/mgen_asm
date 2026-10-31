@@ -27,12 +27,12 @@ include { SELECT_BEST_KMA_REF } from './modules/local/select_best_kma_ref'
 include { SELECT_BEST_KMA_REF as SELECT_KMA_MGPB } from './modules/local/select_best_kma_ref'
 
 include { EXTRACT_BAM_INTERVAL } from './modules/local/extract_bam_interval'
-include { SAMTOOLS_FASTQ } from './modules/nf-core/samtools/fastq/main'
 
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_1 } from './modules/local/ivar_consensus'
-// include { IVAR_CONSENSUS as IVAR_CONSENSUS_2 } from './modules/local/ivar_consensus'
-
 include { BAKTA_BAKTA as BAKTA } from './modules/nf-core/bakta/bakta/main'
+
+include { MINIBWA_INDEX } from './modules/nf-core/minibwa/index/main'
+include { MINIBWA_MAP } from './modules/local/minibwa_map'
 
 workflow {
     PIPELINE_INITIALISATION(
@@ -123,12 +123,15 @@ workflow {
     //////////////////////////////////////////////////////////////
 
     MEGAHIT(merge_ch)
-    MINIMAP2_TO_CONTIGS(merge_ch.join(MEGAHIT.out.contigs), "to_contigs")
+    MINIBWA_INDEX(MEGAHIT.out.contigs)
+    MINIBWA_MAP(merge_ch.join(MINIBWA_INDEX.out.index))
+    // MINIMAP2_TO_CONTIGS(merge_ch.join(MEGAHIT.out.contigs), "to_contigs")
 
     PILON(
-        MEGAHIT.out.contigs.join(MINIMAP2_TO_CONTIGS.out.bam).join(MINIMAP2_TO_CONTIGS.out.bai),
-        "frags",
+        MEGAHIT.out.contigs.join(MINIBWA_MAP.out.bam).join(MINIBWA_MAP.out.bai),
+        "bam",
     )
+
 
     BAKTA(PILON.out.improved_assembly, "Mycoplasmoides", "genitalium", params.bakta_db)
 }
