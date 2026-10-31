@@ -60,6 +60,17 @@
 					"type": "string",
 					"format": "full-path",
 					"description": "csv of {LOCUS_NAME},{START_POSEND_POS}"
+				},
+				"loci_primers_csv": {
+					"type": "string",
+					"format": "full-path",
+					"description": "csv of {LOCUS_NAME},{FORWARD_PRIMER},{REVERSE_PRIMER},{EXPECTED_SIZE} used to locate loci in the consensus"
+				},
+				"primer_max_mismatch": {
+					"type": "integer",
+					"default": 1,
+					"minimum": 0,
+					"description": "mismatches tolerated per primer when locating loci in the consensus"
 				}
 			}
 		},

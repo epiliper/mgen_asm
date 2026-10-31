@@ -8,6 +8,7 @@ process MINIMAP2_IDX_ALN_ASM {
     input:
     tuple val(meta), path(paired_end), path(single_end), path(ref)
     val suffix
+    val preset
 
     output:
     tuple val(meta), path("*.bam"), emit: bam
@@ -21,7 +22,7 @@ process MINIMAP2_IDX_ALN_ASM {
     """
     minimap2 \\
         ${args} \\
-        -ax sr -t ${task.cpus} \\
+        -ax ${preset} -t ${task.cpus} \\
         ${ref} \\
         ${paired_end} ${single_end} | \\
         samtools view -h -F 2308 | \\

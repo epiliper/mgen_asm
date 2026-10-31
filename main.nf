@@ -10,11 +10,9 @@ include { LIGHTER } from './modules/local/lighter'
 include { FLASH } from './modules/local/flash'
 include { MEGAHIT } from './modules/local/megahit'
 
-include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_CONTIGS } from './modules/local/minimap2'
 include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF1 } from './modules/local/minimap2'
-include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF2 } from './modules/local/minimap2'
 
-include { PILON } from './modules/nf-core/pilon/main'
+// include { PILON } from './modules/nf-core/pilon/main'
 
 include { KMA_INDEX } from './modules/local/kma/index/main'
 include { KMA_INDEX as KMA_INDEX_CHOSEN_REF } from './modules/local/kma/index/main'
@@ -27,8 +25,11 @@ include { SELECT_BEST_KMA_REF } from './modules/local/select_best_kma_ref'
 include { SELECT_BEST_KMA_REF as SELECT_KMA_MGPB } from './modules/local/select_best_kma_ref'
 
 include { EXTRACT_BAM_INTERVAL } from './modules/local/extract_bam_interval'
+include { FIND_LOCI_BY_PRIMERS } from './modules/local/find_loci_by_primers'
 
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_1 } from './modules/local/ivar_consensus'
+include { IVAR_CONSENSUS as IVAR_CONSENSUS_WGS_1 } from './modules/local/ivar_consensus'
+include { IVAR_CONSENSUS as IVAR_CONSENSUS_WGS_2 } from './modules/local/ivar_consensus'
 include { BAKTA_BAKTA as BAKTA } from './modules/nf-core/bakta/bakta/main'
 
 include { MINIBWA_INDEX } from './modules/nf-core/minibwa/index/main'
@@ -80,36 +81,79 @@ workflow {
     }
 
 
-    ////////////////////////////////////////////////////////
-    // 2. align to ref and extract genes of interest + reads
-    ////////////////////////////////////////////////////////
+    ////////////////////////////////////////
+    // 2. select best reference from ref_db
+    ////////////////////////////////////////
 
     KMA_INDEX([[id: "ref_db"], params.ref_db])
     KMA_ALIGN_DB(merge_ch, KMA_INDEX.out.index)
     SELECT_BEST_KMA_REF(KMA_ALIGN_DB.out.res, params.ref_db)
 
-    KMA_INDEX_CHOSEN_REF(SELECT_BEST_KMA_REF.out.chosen_ref)
+    //////////////////////////////////////////////////////////////
+    // 3. whole genome consensus
+    //    round 1: contigs -> chosen ref
+    //    round 2: short read polish of round 1 consensus
+    //////////////////////////////////////////////////////////////
 
-    merge_ch
-        .join(KMA_INDEX_CHOSEN_REF.out.index)
-        .multiMap { meta, paired, single, index ->
-            reads: [meta, paired, single]
-            index: [meta, index]
+    MEGAHIT(merge_ch)
+
+    MEGAHIT.out.contigs
+        .join(SELECT_BEST_KMA_REF.out.chosen_ref)
+        .multiMap { meta, contigs, ref ->
+            aln: [meta, contigs, [], ref]
+            ref: [meta, ref]
         }
-        .set { kma_in_ch }
+        .set { round1_in_ch }
 
-    // align reads to chosen reference, and extract genes based on rough genomic coordinate intervals
-    KMA_ALIGN_CHOSEN(kma_in_ch.reads, kma_in_ch.index)
+    MINIMAP2_TO_REF1(round1_in_ch.aln, "contigs_to_ref", "asm10")
 
-    // extract
+    IVAR_CONSENSUS_WGS_1(
+        MINIMAP2_TO_REF1.out.bam.join(MINIMAP2_TO_REF1.out.bai).join(round1_in_ch.ref),
+        "wgs_round1",
+        false,
+    )
+
+    IVAR_CONSENSUS_WGS_1.out.consensus.set { consensus_r1_ch }
+
+    MINIBWA_INDEX(consensus_r1_ch)
+    MINIBWA_MAP(merge_ch.join(MINIBWA_INDEX.out.index))
+
+    MINIBWA_MAP.out.bam
+        .join(MINIBWA_MAP.out.bai)
+        .set { round2_bam_ch }
+
+    IVAR_CONSENSUS_WGS_2(
+        round2_bam_ch.join(consensus_r1_ch),
+        "wgs_round2",
+        false,
+    )
+
+    IVAR_CONSENSUS_WGS_2.out.consensus.set { consensus_r2_ch }
+
+    //////////////////////////////////////////////////
+    // 4. extract loci of interest from the round 2 bam
+    //////////////////////////////////////////////////
+
     // tuple of <loci_name>, <start>, <stop>
-    loci_ch = channel.fromPath(params.loci_csv).splitCsv(header: false, sep: ",")
-    EXTRACT_BAM_INTERVAL(KMA_ALIGN_CHOSEN.out.sam.combine(loci_ch))
+    FIND_LOCI_BY_PRIMERS(consensus_r1_ch, params.loci_primers_csv)
+
+    FIND_LOCI_BY_PRIMERS.out.coords
+        .splitCsv(header: false, sep: ",", elem: 1)
+        .set { loci_coords_ch }
+
+    round2_bam_ch
+        .combine(loci_coords_ch, by: 0)
+        .map { meta, bam, bai, locus ->
+            [meta, bam, bai, locus[0], locus[1], locus[2]]
+        }
+        .set { extract_in_ch }
+
+    EXTRACT_BAM_INTERVAL(extract_in_ch)
     EXTRACT_BAM_INTERVAL.out.extraction.set { loci_ch }
 
-    // 2. generate consensus sequences and variants for loci of interest
+    // generate consensus sequences and variants for loci of interest
     loci_ch
-        .combine(SELECT_BEST_KMA_REF.out.chosen_ref, by: 0)
+        .combine(consensus_r1_ch, by: 0)
         .multiMap { meta, locus_name, bam, bai, ref ->
             input: [meta, bam, bai, ref]
             suffix: locus_name
@@ -118,20 +162,5 @@ workflow {
 
     IVAR_CONSENSUS_1(consensus_in_ch.input, consensus_in_ch.suffix, true)
 
-    //////////////////////////////////////////////////////////////
-    // 3. generate contigs and do denovo-assembly of entire genome
-    //////////////////////////////////////////////////////////////
-
-    MEGAHIT(merge_ch)
-    MINIBWA_INDEX(MEGAHIT.out.contigs)
-    MINIBWA_MAP(merge_ch.join(MINIBWA_INDEX.out.index))
-    // MINIMAP2_TO_CONTIGS(merge_ch.join(MEGAHIT.out.contigs), "to_contigs")
-
-    PILON(
-        MEGAHIT.out.contigs.join(MINIBWA_MAP.out.bam).join(MINIBWA_MAP.out.bai),
-        "bam",
-    )
-
-
-    BAKTA(PILON.out.improved_assembly, "Mycoplasmoides", "genitalium", params.bakta_db)
+    // BAKTA(consensus_r2_ch, "Mycoplasmoides", "genitalium", params.bakta_db)
 }
