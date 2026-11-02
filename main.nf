@@ -162,5 +162,5 @@ workflow {
 
     IVAR_CONSENSUS_1(consensus_in_ch.input, consensus_in_ch.suffix, true)
 
-    // BAKTA(consensus_r2_ch, "Mycoplasmoides", "genitalium", params.bakta_db)
+    BAKTA(consensus_r2_ch, "Mycoplasmoides", "genitalium", params.bakta_db)
 }

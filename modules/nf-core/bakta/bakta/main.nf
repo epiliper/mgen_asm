@@ -3,9 +3,13 @@ process BAKTA_BAKTA {
     label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
+    // Pinned to bakta 1.11.4 + amrfinder 4.0.23 (quay.io/biocontainers), rather than the upstream
+    // nf-core module's bakta 1.12.0 + amrfinder 4.2.7 wave image, because amrfinder 4.2.7 requires
+    // an AMRFinderPlus database >= 2025-09-22.2 and our bakta_db's amrfinderplus-db is 2024-12-18.1.
+    // See bakta-bakta.diff for details.
     container "${workflow.containerEngine in ['singularity', 'apptainer'] && !task.ext.singularity_pull_docker_container
-        ? 'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/50/50b75335f6394ae83fd05f364db27ee2eb75f4170e3525bb2aea47ad717a9e64/data'
-        : 'community.wave.seqera.io/library/bakta_diamond:7830b94718da4f96'}"
+        ? 'https://depot.galaxyproject.org/singularity/bakta:1.11.4--pyhdfd78af_0'
+        : 'quay.io/biocontainers/bakta:1.11.4--pyhdfd78af_0'}"
 
     input:
     tuple val(meta), path(fasta)
@@ -29,6 +33,7 @@ process BAKTA_BAKTA {
     tuple val(meta), path("${prefix}.tsv"), emit: tsv
     tuple val(meta), path("${prefix}.txt"), emit: txt
     tuple val(meta), path("${prefix}.json"), emit: json
+    tuple val(meta), path("${prefix}.log"), emit: log
     tuple val("${task.process}"), val('bakta'), eval("bakta --version 2>&1 | sed 's/.*bakta //'"), emit: versions_bakta, topic: versions
 
     when:
@@ -52,7 +57,7 @@ process BAKTA_BAKTA {
     mkdir nxf_home
     export HOME=\$PWD/nxf_home
 
-
+    set +e
     bakta \\
         ${fasta} \\
         ${args} \\
@@ -61,6 +66,16 @@ process BAKTA_BAKTA {
         --genus ${genus} \\
         --species ${species} \\
         --db ${db}
+    bakta_exit=\$?
+    set -e
+
+    ## Bakta buries real failure causes (e.g. amrfinder exit codes) in its own log file
+    ## rather than stdout/stderr, so surface it here for visibility in Nextflow's error report.
+    if [ "\${bakta_exit}" -ne 0 ]; then
+        echo "---- ${prefix}.log (bakta exited \${bakta_exit}) ----" >&2
+        cat "${prefix}.log" >&2 || true
+        exit "\${bakta_exit}"
+    fi
     """
 
     stub:
@@ -84,5 +99,6 @@ process BAKTA_BAKTA {
     touch ${prefix}.tsv
     touch ${prefix}.txt
     touch ${prefix}.json
+    touch ${prefix}.log
     """
 }
