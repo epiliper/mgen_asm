@@ -36,6 +36,14 @@ def reverse_complement(seq: str) -> str:
     return seq.translate(COMPLEMENT)[::-1]
 
 
+class EmptyFastaRecordError(Exception):
+    pass
+
+    def __init__(self, msg: str):
+        super().__init__(msg)
+
+
+
 def read_first_fasta_record(fasta: str) -> tuple[str, str]:
     """Return (name, sequence) of the first record, warning about any others.
 
@@ -72,7 +80,7 @@ def read_first_fasta_record(fasta: str) -> tuple[str, str]:
 
     sequence = "".join(chunks)
     if not sequence:
-        raise ValueError(f"FASTA record '{name}' in {fasta} is empty")
+        raise EmptyFastaRecordError(f"FASTA record '{name}' in {fasta} is empty")
 
     return name, sequence
 
@@ -260,7 +268,12 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    contig, sequence = read_first_fasta_record(args.c)
+    try:
+        contig, sequence = read_first_fasta_record(args.c)
+    except EmptyFastaRecordError as e:
+        print(e)
+        exit(0)
+
     loci = read_primers(args.p)
 
     print(f"searching '{contig}' ({len(sequence)} bp) for {len(loci)} loci")

@@ -8,8 +8,8 @@ process FIND_LOCI_BY_PRIMERS {
     path primers_csv
 
     output:
-    tuple val(meta), path("*_loci.csv"), emit: coords
-    tuple val(meta), path("*_loci_report.tsv"), emit: report
+    tuple val(meta), path("*_loci.csv"), emit: coords, optional: true
+    tuple val(meta), path("*_loci_report.tsv"), emit: report, optional: true
 
     script:
     def args = task.ext.args ?: ''

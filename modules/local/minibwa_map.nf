@@ -7,6 +7,7 @@ process MINIBWA_MAP {
 
     input:
     tuple val(meta), path(paired_end), path(single_end), path(index)
+    val suffix
 
     output:
     tuple val(meta), path("*${meta.id}*.bam"), emit: bam
@@ -21,10 +22,10 @@ process MINIBWA_MAP {
 
     def merge = paired_end && single_end
         ? """
-        samtools merge -@ ${task.cpus} ${meta.id}.bam ${meta.id}_paired.bam ${meta.id}_single.bam &&\\
+        samtools merge -@ ${task.cpus} ${meta.id}_${suffix}.bam ${meta.id}_paired.bam ${meta.id}_single.bam &&\\
             rm ${meta.id}_single.bam ${meta.id}_paired.bam
         """
-        : paired_end ? "mv ${meta.id}_paired.bam ${meta.id}.bam" : "mv ${meta.id}_single.bam ${meta.id}.bam"
+        : paired_end ? "mv ${meta.id}_paired.bam ${meta.id}_${suffix}.bam" : "mv ${meta.id}_single.bam ${meta.id}_${suffix}.bam"
 
     """
     ls 
@@ -33,8 +34,8 @@ process MINIBWA_MAP {
     ${map_paired}
     ${map_single}
     ${merge}
-    samtools sort -@ ${task.cpus} ${meta.id}.bam -o sorted
-    mv sorted ${meta.id}.bam
-    samtools index -@ ${task.cpus} ${meta.id}.bam
+    samtools sort -@ ${task.cpus} ${meta.id}_${suffix}.bam -o sorted
+    mv sorted ${meta.id}_${suffix}.bam
+    samtools index -@ ${task.cpus} ${meta.id}_${suffix}.bam
     """
 }

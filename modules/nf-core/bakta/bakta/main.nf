@@ -1,6 +1,6 @@
 process BAKTA_BAKTA {
     tag "${meta.id}"
-    label 'process_medium'
+    // label 'process_medium'
 
     conda "${moduleDir}/environment.yml"
     // Pinned to bakta 1.11.4 + amrfinder 4.0.23 (quay.io/biocontainers), rather than the upstream
@@ -15,7 +15,8 @@ process BAKTA_BAKTA {
     tuple val(meta), path(fasta)
     val genus
     val species
-    path db
+    val db
+    val suffix
 
     output:
     // path proteins
@@ -41,7 +42,7 @@ process BAKTA_BAKTA {
 
     script:
     def args = task.ext.args ?: ''
-    prefix = task.ext.prefix ?: "${meta.id}"
+    prefix = "${task.ext.prefix}_${suffix}" ?: "${meta.id}_${suffix}"
     // def proteins_opt = proteins ? "--proteins ${proteins[0]}" : ""
     // def prodigal_tf_opt = prodigal_tf ? "--prodigal-tf ${prodigal_tf[0]}" : ""
     // def regions_opt = regions ? "--regions ${regions}" : ""
@@ -79,7 +80,7 @@ process BAKTA_BAKTA {
     """
 
     stub:
-    prefix = task.ext.prefix ?: "${meta.id}"
+    prefix = "${task.ext.prefix}_${suffix}" ?: "${meta.id}_${suffix}"
     """
     export MPLCONFIGDIR=\$PWD/.matplotlib
     export FONTCONFIG_PATH=\$PWD/.fontconfig
