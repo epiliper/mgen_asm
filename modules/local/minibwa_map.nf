@@ -6,12 +6,11 @@ process MINIBWA_MAP {
         : 'community.wave.seqera.io/library/minibwa_samtools_htslib:6f37dc94f6ac9e37'}"
 
     input:
-    tuple val(meta), path(paired_end), path(single_end), path(index)
-    val suffix
+    tuple val(meta), val(suffix), path(paired_end), path(single_end), path(index)
 
     output:
-    tuple val(meta), path("*${meta.id}*.bam"), emit: bam
-    tuple val(meta), path("${meta.id}*.bai"), emit: bai
+    tuple val(meta), val(suffix), path("*${meta.id}*.bam"), emit: bam
+    tuple val(meta), val(suffix), path("${meta.id}*.bai"), emit: bai
 
     script:
     def map_cmd = "minibwa map \$INDEX --eqx -t ${task.cpus} -k 14 -c 2000 -m 20"

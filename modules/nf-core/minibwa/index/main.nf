@@ -12,10 +12,10 @@ process MINIBWA_INDEX {
         : 'community.wave.seqera.io/library/minibwa:0.2--38d72f7ba96c74d9'}"
 
     input:
-    tuple val(meta), path(fasta)
+    tuple val(meta), val(suffix), path(fasta)
 
     output:
-    tuple val(meta), path("minibwa"), emit: index
+    tuple val(meta), val(suffix), path("minibwa"), emit: index
     tuple val("${task.process}"), val('minibwa'), eval('minibwa version | grep -o -E "[0-9]+(\\.[0-9]+)+"'), emit: versions_minibwa, topic: versions
 
     when:

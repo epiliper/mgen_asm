@@ -12,8 +12,6 @@ include { MEGAHIT } from './modules/local/megahit'
 
 include { MINIMAP2_IDX_ALN_ASM as MINIMAP2_TO_REF } from './modules/local/minimap2'
 
-// include { PILON } from './modules/nf-core/pilon/main'
-
 include { KMA_INDEX } from './modules/local/kma/index/main'
 include { KMA_INDEX as KMA_INDEX_CHOSEN_REF } from './modules/local/kma/index/main'
 include { KMA_INDEX as KMA_INDEX_MGPB_DB } from './modules/local/kma/index/main'
@@ -21,7 +19,6 @@ include { KMA_KMA as KMA_ALIGN_DB } from './modules/local/kma/kma/main'
 include { KMA_KMA as KMA_ALIGN_CHOSEN } from './modules/local/kma/kma/main'
 include { KMA_KMA as KMA_ALIGN_MGPB } from './modules/local/kma/kma/main'
 
-include { SEQTK_SIZE } from './modules/local/seqtk_size'
 include { SAMTOOLS_COVERAGE as SAMTOOLS_COVERAGE_1 } from './modules/local/samtools_coverage'
 include { SAMTOOLS_COVERAGE as SAMTOOLS_COVERAGE_2 } from './modules/local/samtools_coverage'
 
@@ -34,8 +31,8 @@ include { FIND_LOCI_BY_PRIMERS } from './modules/local/find_loci_by_primers'
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_LOCI } from './modules/local/ivar_consensus'
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_WGS_1 } from './modules/local/ivar_consensus'
 include { IVAR_CONSENSUS as IVAR_CONSENSUS_WGS_2 } from './modules/local/ivar_consensus'
-include { BAKTA_BAKTA as BAKTA_GENOME } from './modules/nf-core/bakta/bakta/main'
-include { BAKTA_BAKTA as BAKTA_EXTRACTED_LOCI } from './modules/nf-core/bakta/bakta/main'
+
+include { RGI_MAIN } from './modules/nf-core/rgi/main/main'
 
 include { MINIBWA_INDEX } from './modules/nf-core/minibwa/index/main'
 include { MINIBWA_MAP } from './modules/local/minibwa_map'
@@ -122,7 +119,6 @@ workflow {
             def percent_cov = row["coverage"][0]
             [meta, percent_cov]
         }
-        .view { it -> "${it}" }
         .set { cov_ch }
 
 
@@ -130,17 +126,19 @@ workflow {
     /////////////////////////////////////////////////////////////////////////////
     def denovo_ch = cov_ch.filter { _meta, cov -> cov.toFloat() >= 10.0 }.map { meta, _cov -> [meta] }
     IVAR_CONSENSUS_WGS_1(
-        denovo_ch.join(MINIMAP2_TO_REF.out.bam).join(MINIMAP2_TO_REF.out.bai).join(round1_in_ch.ref),
-        "denovo_round1",
+        denovo_ch.join(MINIMAP2_TO_REF.out.bam).join(MINIMAP2_TO_REF.out.bai).join(round1_in_ch.ref).map { meta, bam, bai, ref ->
+            [meta, "denovo1", bam, bai, ref]
+        },
         false,
     )
 
     MINIBWA_INDEX_POLISHING_PHASE(IVAR_CONSENSUS_WGS_1.out.consensus)
-    MINIBWA_MAP_POLISHING_PHASE(merge_ch.join(MINIBWA_INDEX_POLISHING_PHASE.out.index), "denovo")
+    MINIBWA_MAP_POLISHING_PHASE(merge_ch.join(MINIBWA_INDEX_POLISHING_PHASE.out.index).map { meta, paired, single, suffix, index -> [meta, suffix, paired, single, index] })
 
     IVAR_CONSENSUS_WGS_2(
-        MINIBWA_MAP_POLISHING_PHASE.out.bam.join(MINIBWA_MAP_POLISHING_PHASE.out.bai).join(IVAR_CONSENSUS_WGS_1.out.consensus),
-        "denovo_round2",
+        MINIBWA_MAP_POLISHING_PHASE.out.bam.join(MINIBWA_MAP_POLISHING_PHASE.out.bai, by: [0, 1]).join(IVAR_CONSENSUS_WGS_1.out.consensus, by: [0, 1]).map { meta, _suffix, bam, bai, ref ->
+            [meta, "denovo2", bam, bai, ref]
+        },
         false,
     )
     ////////////////////////////////////////////////////////////////////////////////
@@ -149,21 +147,20 @@ workflow {
     // B. for lower coverage samples, just map to chosen reference
     //////////////////////////////////////////////////////////////
     def ref_guided_ch = cov_ch.filter { _meta, cov -> cov.toFloat() < 10.0 }.map { meta, _cov -> [meta] }
-    MINIBWA_INDEX(ref_guided_ch.join(SELECT_BEST_KMA_REF.out.chosen_ref))
-    MINIBWA_MAP(merge_ch.join(MINIBWA_INDEX.out.index), "to_ref")
+    MINIBWA_INDEX(ref_guided_ch.join(SELECT_BEST_KMA_REF.out.chosen_ref).map { meta, chosen_ref -> [meta, "db_ref", chosen_ref] })
+    MINIBWA_MAP(merge_ch.join(MINIBWA_INDEX.out.index).map { meta, paired, single, suffix, index -> [meta, suffix, paired, single, index] })
 
-    // create channel of <meta, bam, bai, ref>
-    // def loci_extract_in = {
-    //     def high_cov = MINIBWA_MAP_POLISHING_PHASE.join(MINIBWA_MAP_POLISHING_PHASE.out.bai).join(IVAR_CONSENSUS_WGS_1.out.consensus)
-    //     def low_cov = MINIBWA_MAP.out.bam.join(MINIBWA_MAP.out.bai).join(SELECT_BEST_KMA_REF.out.chosen_ref)
-    //     high_cov.concat(low_cov)
-    // }
+    def high_cov = MINIBWA_MAP_POLISHING_PHASE.out.bam
+        .join(MINIBWA_MAP_POLISHING_PHASE.out.bai, by: [0, 1])
+        .join(IVAR_CONSENSUS_WGS_1.out.consensus, by: [0, 1])
+        .map { meta, _suffix, bam, bai, ref -> [meta, bam, bai, ref] }
 
-    def high_cov = MINIBWA_MAP_POLISHING_PHASE.out.bam.join(MINIBWA_MAP_POLISHING_PHASE.out.bai).join(IVAR_CONSENSUS_WGS_1.out.consensus)
-    def low_cov = MINIBWA_MAP.out.bam.join(MINIBWA_MAP.out.bai).join(SELECT_BEST_KMA_REF.out.chosen_ref)
+    def low_cov = MINIBWA_MAP.out.bam
+        .join(MINIBWA_MAP.out.bai, by: [0, 1])
+        .map { meta, _suffix, bam, bai -> [meta, bam, bai] }
+        .join(SELECT_BEST_KMA_REF.out.chosen_ref)
+
     high_cov.concat(low_cov).set { loci_extract_in }
-
-
     ////////////////////////////////////////////////////////////////////////////////
 
 
@@ -186,34 +183,17 @@ workflow {
         .set { extract_in_ch }
 
     EXTRACT_BAM_INTERVAL(extract_in_ch)
-    EXTRACT_BAM_INTERVAL.out.extraction.set { loci_ch }
 
     // generate consensus sequences and variants for loci of interest
-    loci_ch
+    // also, add a locus-specific field to <meta>
+    EXTRACT_BAM_INTERVAL.out.extraction
         .combine(loci_extract_in, by: 0)
-        .multiMap { meta, locus_name, extract_bam, extract_bai, _whole_bam, _whole_bai, ref ->
-            input: [meta, extract_bam, extract_bai, ref]
-            suffix: [meta, locus_name]
+        .map { meta, locus_name, extract_bam, extract_bai, _whole_bam, _whole_bai, ref ->
+            [meta, locus_name, extract_bam, extract_bai, ref]
         }
         .set { consensus_in_ch }
 
-    IVAR_CONSENSUS_LOCI(consensus_in_ch.input, consensus_in_ch.suffix.map { _meta, locus_name -> locus_name }, true)
+    IVAR_CONSENSUS_LOCI(consensus_in_ch, true)
 
-    // TODO: add filter to remove loci with empty consensus sequences
-
-
-    /////////////////////////////////////////////////////////////////////////
-    // 5. Annotate extracted loci and whole-genome assemblies, if we have any
-    /////////////////////////////////////////////////////////////////////////
-    BAKTA_GENOME(IVAR_CONSENSUS_WGS_2.out.consensus, "Mycoplasmoides", "genitalium", params.bakta_db, "genome")
-
-    IVAR_CONSENSUS_LOCI.out.consensus
-        .join(consensus_in_ch.suffix)
-        .multiMap { meta, consensus, suffix ->
-            fasta: [meta, consensus]
-            suffix: suffix
-        }
-        .set { bakta_in_ch }
-
-    BAKTA_EXTRACTED_LOCI(bakta_in_ch.fasta, "Mycoplasmoides", "genitalium", params.bakta_db, bakta_in_ch.suffix)
+    RGI_MAIN(IVAR_CONSENSUS_WGS_2.out.consensus.map { meta, _tag, consensus -> [meta, consensus] }, params.card_db, [])
 }

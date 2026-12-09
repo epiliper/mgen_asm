@@ -4,5 +4,5 @@ channels:
   - conda-forge
   - bioconda
 dependencies:
-  - bioconda::bakta=1.11.4
-  - bioconda::diamond=2.1.13
+  - bioconda::kma=1.6.11
+  - bioconda::rgi=6.0.8

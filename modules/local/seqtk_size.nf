@@ -4,13 +4,13 @@ process SEQTK_SIZE {
     tag "${meta.id}"
 
     input:
-    tuple val(meta), path(fasta)
+    tuple val(meta), val(suffix), path(fasta)
 
     output:
-    tuple val(meta), path("${meta.id}_seqtk_size.tsv"), emit: size_tsv
+    tuple val(meta), val(suffix), path("${meta.id}_${suffix}_seqtk_size.tsv"), emit: size_tsv
 
     script:
     """
-    seqtk size ${fasta} > ${meta.id}_seqtk_size.tsv
+    seqtk size ${fasta} > ${meta.id}_${suffix}_seqtk_size.tsv
     """
 }
